@@ -3,21 +3,16 @@
 namespace Qruto\Wave\Storage;
 
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Redis\Connections\PhpRedisConnection;
-use Illuminate\Redis\Connections\PredisConnection;
-use Illuminate\Support\Facades\Redis;
 use Qruto\Wave\BroadcastingUserIdentifier;
 
 class PresenceChannelUsersRedisRepository implements PresenceChannelUsersRepository
 {
     use BroadcastingUserIdentifier;
-
-    /** @var PhpRedisConnection|PredisConnection */
-    private $db;
+    use InteractsWithBroadcastRedis;
 
     public function __construct()
     {
-        $this->db = Redis::connection(config('broadcasting.connections.redis.connection'));
+        $this->connectionName = config('broadcasting.connections.redis.connection');
     }
 
     protected function channelMemberKey(string $channel, string ...$suffixes): string
@@ -55,7 +50,7 @@ class PresenceChannelUsersRedisRepository implements PresenceChannelUsersReposit
             return firstJoin and 1 or 0
         LUA;
 
-        return $this->db->eval(
+        return $this->connection()->eval(
             $luaScript,
             3,
             $usersHashKey, $socketsSetKey, $userChannelsKey,
@@ -82,7 +77,7 @@ class PresenceChannelUsersRedisRepository implements PresenceChannelUsersReposit
             return 0
         LUA;
 
-        return $this->db->eval(
+        return $this->connection()->eval(
             $luaScript,
             3,
             $socketsSetKey, $usersHashKey, $userChannelsKey,
@@ -92,7 +87,7 @@ class PresenceChannelUsersRedisRepository implements PresenceChannelUsersReposit
 
     public function getUsers(string $channel): array
     {
-        return collect($this->db->hgetall($this->channelMemberKey($channel, 'users')))
+        return collect($this->connection()->hgetall($this->channelMemberKey($channel, 'users')))
             ->map(fn ($userInfo) => $this->unserialize($userInfo))
             ->values()
             ->toArray();
@@ -100,9 +95,9 @@ class PresenceChannelUsersRedisRepository implements PresenceChannelUsersReposit
 
     public function removeConnection(Authenticatable $user, string $connectionId): array
     {
-        return collect($this->db->smembers($this->userChannelsKey($user)))
+        return collect($this->connection()->smembers($this->userChannelsKey($user)))
             ->map(function ($channel) use ($user, $connectionId) {
-                $userInfo = $this->unserialize($this->db->hget(
+                $userInfo = $this->unserialize($this->connection()->hget(
                     $this->channelMemberKey($channel, 'users'),
                     $this->userKey($user)
                 ));
