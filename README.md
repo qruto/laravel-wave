@@ -131,6 +131,10 @@ Then, set your `.env` file to use the `redis` broadcasting driver:
 BROADCAST_DRIVER = redis
 ```
 
+Wave connects to Redis when it first reads or writes event history or channel
+presence. Build tools can resolve these storage services without a running
+Redis server.
+
 ## Usage
 
 After installing **Wave**, your server is ready to broadcast events.
